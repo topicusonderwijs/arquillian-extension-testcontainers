@@ -11,6 +11,7 @@ class TestContainersExtension implements LoadableExtension {
     @Override
     public void register(ExtensionBuilder builder) {
         builder
+                .observer(TestcontainersConfigurator.class)
                 .observer(TestContainersObserver.class)
                 .service(TestEnricher.class, ContainerInjectionTestEnricher.class);
     }

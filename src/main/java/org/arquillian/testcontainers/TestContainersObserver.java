@@ -32,6 +32,9 @@ class TestContainersObserver {
     @Inject
     private Instance<ContainerRegistry> registry;
 
+    @Inject
+    private Instance<TestcontainersConfiguration> configuration;
+
     /**
      * This first checks if the {@link TestcontainersRequired} annotation is present on the test class failing if necessary. It
      * then creates the {@link TestcontainerRegistry} and stores it in a {@link ClassScoped} instance.
@@ -46,7 +49,7 @@ class TestContainersObserver {
         if (dockerRequired != null) {
             if (!isDockerAvailable()) {
                 var throwable = dockerRequired.value();
-                final var overrideClass = System.getProperty("org.arquillian.testcontainers.docker.required.exception");
+                final String overrideClass = resolveDockerRequiredOverrideClass();
                 if (overrideClass != null && !overrideClass.isBlank()) {
                     Class<?> override = Class.forName(overrideClass);
                     if (Throwable.class.isAssignableFrom(override)) {
@@ -90,6 +93,15 @@ class TestContainersObserver {
                 }
             }
         }
+    }
+
+    private String resolveDockerRequiredOverrideClass() {
+        final TestcontainersConfiguration current = configuration.get();
+        final String fromConfig = current != null ? current.getDockerRequiredExceptionClass() : null;
+        if (fromConfig != null && !fromConfig.isBlank()) {
+            return fromConfig;
+        }
+        return System.getProperty("org.arquillian.testcontainers.docker.required.exception");
     }
 
     @SuppressWarnings({ "resource", "BooleanMethodIsAlwaysInverted" })
