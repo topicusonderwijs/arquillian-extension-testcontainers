@@ -20,7 +20,7 @@
     <!-- Artifact Configuration -->
     <groupId>org.arquillian.testcontainers</groupId>
     <artifactId>arquillian-testcontainers</artifactId>
-    <version>1.0.0.Beta2-SNAPSHOT</version>
+    <version>1.0.0.Beta2-topicus1-SNAPSHOT</version>
     <packaging>jar</packaging>
 
     <name>Arquillian Testcontainers Support</name>

@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.arquillian.testcontainers.api.Testcontainer;
+import org.arquillian.testcontainers.api.TestcontainerScope;
 import org.testcontainers.containers.GenericContainer;
 
 /**
@@ -81,6 +82,35 @@ public class TestcontainerRegistry implements Iterable<TestcontainerDescription>
     }
 
     /**
+     * Register a pre-built container in this registry. The container is added with an empty name so it is reachable
+     * by type-based {@code @Testcontainer} field injection, and with {@code value=true} so the lifecycle handling
+     * treats it like any other managed container — {@code startContainer} sees it as already running (via
+     * {@code isRunning()}) and skips start, while the scope-appropriate stop event stops it with the usual lifecycle
+     * events. The synthetic {@code @Testcontainer} attached to the description carries the given {@code scope}.
+     *
+     * <p>
+     * Use this when injecting the suite- or class-scoped {@link TestcontainerRegistry} directly (e.g. at
+     * {@code BeforeSuite}, where the {@link TestcontainerRegistryView} is not yet available). Callers that already
+     * have the view can use its scope-routed
+     * {@link TestcontainerRegistryView#register(GenericContainer, TestcontainerScope) register} convenience instead.
+     *
+     * @param container a fully configured (and typically already-started) {@link GenericContainer}
+     * @param scope     the scope to attach to the synthetic {@code @Testcontainer} annotation
+     */
+    public void register(final GenericContainer<?> container, final TestcontainerScope scope) {
+        this.containers.add(new TestcontainerDescription(synthetic(scope), container));
+    }
+
+    /**
+     * Remove a previously-registered container from this registry by reference.
+     *
+     * @return {@code true} if the container was present and removed
+     */
+    public boolean unregister(final GenericContainer<?> container) {
+        return this.containers.removeIf(desc -> desc.instance == container);
+    }
+
+    /**
      * Typed lookup by name. Throws {@link IllegalArgumentException} if a container with the given name is registered
      * but its runtime type is not assignable to {@code type}.
      *
@@ -145,6 +175,40 @@ public class TestcontainerRegistry implements Iterable<TestcontainerDescription>
     @Override
     public Iterator<TestcontainerDescription> iterator() {
         return containers.iterator();
+    }
+
+    /**
+     * Build a synthetic {@link Testcontainer} annotation that mirrors the attributes expected for a registered
+     * pre-built container: empty name (type-based lookup), {@code value=true} (managed), default type, and the
+     * caller-provided scope.
+     */
+    private static Testcontainer synthetic(final TestcontainerScope scope) {
+        return new Testcontainer() {
+            @Override
+            public Class<? extends java.lang.annotation.Annotation> annotationType() {
+                return Testcontainer.class;
+            }
+
+            @Override
+            public boolean value() {
+                return true;
+            }
+
+            @Override
+            public Class<? extends GenericContainer> type() {
+                return GenericContainer.class;
+            }
+
+            @Override
+            public String name() {
+                return "";
+            }
+
+            @Override
+            public TestcontainerScope scope() {
+                return scope;
+            }
+        };
     }
 
     private static Constructor<? extends GenericContainer<?>> getConstructor(final Class<GenericContainer<?>> type,

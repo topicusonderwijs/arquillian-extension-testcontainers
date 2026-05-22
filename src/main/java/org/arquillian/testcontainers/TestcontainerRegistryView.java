@@ -25,7 +25,7 @@ import org.testcontainers.containers.GenericContainer;
  *
  * @author Radoslav Husar
  */
-class TestcontainerRegistryView {
+public class TestcontainerRegistryView {
 
     private final TestcontainerRegistry suiteRegistry;
     private final TestcontainerRegistry classRegistry;
@@ -41,6 +41,37 @@ class TestcontainerRegistryView {
             return suiteRegistry.lookupOrCreate(type, testcontainer, qualifiers);
         }
         return classRegistry.lookupOrCreate(type, testcontainer, qualifiers);
+    }
+
+    /**
+     * Register a pre-built container in the registry of the given scope. The container becomes reachable by
+     * type-based {@code @Testcontainer} field injection at that scope, and the upstream lifecycle handling treats it
+     * like any other managed container — {@code startContainer} skips already-running instances via
+     * {@code isRunning()}, and the scope-appropriate stop observer stops it with the usual lifecycle events fired.
+     *
+     * <p>
+     * Used by callers that need to start a container earlier than the upstream lifecycle allows (e.g. when an
+     * arquillian {@code DeployableContainer} depends on a testcontainer being reachable at {@code BeforeStart}).
+     *
+     * @param container a fully configured (typically already-started) {@link GenericContainer}
+     * @param scope     the {@link TestcontainerScope scope} the container should live in
+     */
+    public void register(final GenericContainer<?> container, final TestcontainerScope scope) {
+        registryFor(scope).register(container, scope);
+    }
+
+    /**
+     * Remove a previously-registered container from whichever registry contains it.
+     *
+     * @param container the container instance to remove
+     * @return {@code true} if the container was present and removed
+     */
+    public boolean unregister(final GenericContainer<?> container) {
+        return suiteRegistry.unregister(container) || classRegistry.unregister(container);
+    }
+
+    private TestcontainerRegistry registryFor(final TestcontainerScope scope) {
+        return scope == TestcontainerScope.SUITE ? suiteRegistry : classRegistry;
     }
 
     TestcontainerRegistry suiteRegistry() {
